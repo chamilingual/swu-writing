@@ -82,6 +82,10 @@
   .bar > i{display:block;height:100%;width:0;border-radius:6px;background:var(--warn);transition:width .18s,background .18s}
   .target{font-family:var(--mono);white-space:nowrap}
   .hidden{display:none !important}
+  .credit{margin-top:24px;text-align:center;font-size:12px;color:var(--ink-soft)}
+  .brand-icon{width:18px;height:18px;margin-right:8px;vertical-align:-3px}
+  #btnCopyAll{background:#e8edfd;border-color:#c3cdf3;color:var(--accent-d)}
+  #btnCopyAll:hover{background:#dbe3fc}
 
   .watch{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
   .watch-card{flex:1;min-width:140px;text-align:center;background:#f4f6fc;
@@ -162,7 +166,7 @@
 <header>
   <div class="head-inner" id="headInner">
     <div class="brand hidden" id="brand"></div>
-    <div class="clock-wrap"><span class="clock-label">現在時刻</span><div class="clock" id="clock">--:--</div></div>
+    <div class="clock-wrap"><span class="clock-label">Current Time</span><div class="clock" id="clock">--:--</div></div>
   </div>
 </header>
 
@@ -242,7 +246,7 @@
     <div class="leave-list" id="leaveList"></div>
 
     <div class="actions">
-      <button class="submit" id="btnSubmit" type="button">解答を提出する</button>
+      <button class="submit" id="btnSubmit" type="button">Submit</button>
       <span class="hint" id="submitHint">提出後は編集できません。内容を確認してから提出してください。</span>
     </div>
 
@@ -253,6 +257,8 @@
     <div class="btn-row"><button class="btn btn-ghost" id="btnCopyAll" type="button">文章をすべてコピーする</button>
       <button class="btn btn-ghost hidden" id="btnNew" type="button">新しい課題を書く</button></div>
   </section>
+
+  <footer class="credit">Administered by Mika Kaida</footer>
 
 </div>
 
@@ -268,11 +274,11 @@ const CONFIG = {
   gasUrl: "https://script.google.com/macros/s/AKfycbyFub72c3tRsykrKeYFX2JoGSSrfTQMkpBFQUxuSmqPd6QUtwq1YFHtrtn0YfgTMLWw/exec",
 
   // 送信がうまくいかないとき、学生が英文をメールで送る宛先（先生のメールアドレス）
-  teacherEmail: "226343@swu.ac.jp",
+  teacherEmail: "",
 
   // ページ上部のタイトル（Google Sitesではサイト側にタイトルがあるので空でよい）
   formTitle: "Writing Submission Form",
-  formSubtitle: "ライティング提出フォーム",
+  formSubtitle: "",
 
   // 語数の目標範囲。null なら語数・文字数を表示するだけ。例：{ min: 50, max: 150 }
   wordTarget: null,
@@ -799,13 +805,13 @@ function validate(){
 }
 function setSending(on){
   $("btnSubmit").disabled = on;
-  $("btnSubmit").textContent = on ? "送信中…" : "解答を提出する";
+  $("btnSubmit").textContent = on ? "Submitting…" : "Submit";
 }
 function lockForm(){
   submitted = true; ta.readOnly = true;
   ["btnCut", "btnCopy", "btnPaste", "btnUndo", "btnRedo", "btnSubmit"].forEach(id => $(id).disabled = true);
   ["name", "sid", "assignment", "email"].forEach(id => $(id).disabled = true);
-  const btn = $("btnSubmit"); btn.textContent = "✓ 提出済み"; btn.classList.add("done");
+  const btn = $("btnSubmit"); btn.textContent = "✓ Submitted"; btn.classList.add("done");
   $("submitHint").textContent = "この解答は提出済みです。編集はできません。";
   $("doneBanner").classList.add("show");
   $("btnNew").classList.remove("hidden");
@@ -887,8 +893,7 @@ function showResult(data, mode, r){
     lead = '<span class="mode-tag">プレビュー（未送信）</span>' +
            '<p class="lead">送信先（gasUrl）が未設定のため、送信はしていません。設定すると、この内容がスプレッドシートに記録されます。</p>';
   } else {
-    lead = '<p class="lead">解答を送信しました。下の受付IDを控えておいてください。<br><br>控えメールは送られません。文章を残したい場合は、「文章をすべてコピーする」を押してください。</p>' +
-           '<div class="warnbox">※「提出が完了しました」の画面を確認できないのに試験当日に先生に伝えず、解答の送信ができていなかった場合、未提出扱いになり、後日の再受験はできません。</div>';
+    lead = '<p class="lead">解答を送信しました。下の受付IDを控えておいてください。<br><br>控えメールは送られません。文章を残したい場合は、「文章をすべてコピーする」を押してください。</p>';
   }
   openModal('<h3>' + (mode === "preview" ? "送信データの確認" : "提出が完了しました") + '</h3>' + lead +
     '<div class="kv">' + rows.map(x => '<div><span>' + esc(x[0]) + '</span><span>' + esc(x[1]) + '</span></div>').join("") + '</div>' +
@@ -900,8 +905,9 @@ function showUnconfirmed(data){
   openModal('<span class="mode-tag">確認できませんでした</span>' +
     '<h3>提出の確認が取れませんでした</h3>' +
     '<p class="lead">通信状況により、送信完了の確認が取れませんでした。<br><br>' +
-    '<b>このページを再読み込みせずに</b>、もう一度「解答を提出する」を押してください（同じ内容が二重に記録されることはありません）。解決しない場合は必ず先生に申し出てください。</p>' +
+    '<b>このページを再読み込みせずに</b>、もう一度「Submit」を押してください（同じ内容が二重に記録されることはありません）。解決しない場合は必ず先生に申し出てください。</p>' +
     '<div class="kv"><div><span>受付ID</span><span>' + esc(shortId(data.submissionId)) + '</span></div></div>' +
+    '<div class="warnbox" style="margin-top:16px">※「提出が完了しました」の画面を確認できないのに試験当日に先生に伝えず、解答の送信ができていなかった場合、未提出扱いになり、後日の再受験はできません。</div>' +
     fallbackHtml(data) +
     '<button class="btn btn-dark" id="closeModal">閉じる</button>');
   bindCopybox(); $("closeModal").onclick = closeModal;
@@ -913,8 +919,9 @@ function showServerError(data, err){
     '<h3>提出できませんでした</h3>' +
     '<p class="lead">' + (busy ? 'アクセスが集中したため、今回の提出は記録されませんでした。'
                                : 'サーバー側の問題で、今回の提出は記録されませんでした。') +
-    '<br><br>入力した文章はそのまま残っています。<b>数十秒ほど待ってから、もう一度「解答を提出する」を押してください</b>（同じ内容が二重に記録されることはありません）。' +
+    '<br><br>入力した文章はそのまま残っています。<b>数十秒ほど待ってから、もう一度「Submit」を押してください</b>（同じ内容が二重に記録されることはありません）。' +
     '<br><br>何度試しても失敗する場合は、下の「メールで送信する」を使い、必ず先生に申し出てください。</p>' +
+    '<div class="warnbox">※「提出が完了しました」の画面を確認できないのに試験当日に先生に伝えず、解答の送信ができていなかった場合、未提出扱いになり、後日の再受験はできません。</div>' +
     fallbackHtml(data) +
     '<button class="btn btn-dark" id="closeModal">閉じる</button>');
   bindCopybox(); $("closeModal").onclick = closeModal;
@@ -944,7 +951,7 @@ $("btnUndo").addEventListener("click", doUndo);
 $("btnRedo").addEventListener("click", doRedo);
 
 if (CONFIG.formTitle) {
-  $("brand").innerHTML = esc(CONFIG.formTitle) + (CONFIG.formSubtitle ? "<small>" + esc(CONFIG.formSubtitle) + "</small>" : "");
+  $("brand").innerHTML = '<svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/><path d="M14.5 5.5l3 3"/></svg>' + esc(CONFIG.formTitle) + (CONFIG.formSubtitle ? "<small>" + esc(CONFIG.formSubtitle) + "</small>" : "");
   $("brand").classList.remove("hidden");
   $("headInner").classList.add("has-title");
 }
