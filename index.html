@@ -39,11 +39,11 @@
   .clock{font-family:var(--mono);font-size:14px;background:rgba(255,255,255,.12);padding:6px 12px;border-radius:8px}
 
   .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-top:16px}
-  .card h2{margin:0 0 12px;font-size:13px;letter-spacing:.1em;color:var(--ink-soft);font-weight:700}
+  .card h2{margin:0 0 12px;font-size:13px;letter-spacing:.1em;color:var(--ink);font-weight:700}
 
   .id-grid{display:grid;grid-template-columns:1.3fr 1.2fr 1.3fr;gap:12px}
   @media(max-width:600px){.id-grid{grid-template-columns:1fr}}
-  .field label{display:block;font-size:12px;color:var(--ink-soft);margin-bottom:5px;font-weight:600}
+  .field label{display:block;font-size:12px;color:var(--ink);margin-bottom:5px;font-weight:700}
   .field input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;
     font-size:15px;font-family:var(--ui);color:var(--ink);background:#fbfcff}
   .field input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
@@ -82,10 +82,14 @@
   .bar > i{display:block;height:100%;width:0;border-radius:6px;background:var(--warn);transition:width .18s,background .18s}
   .target{font-family:var(--mono);white-space:nowrap}
   .hidden{display:none !important}
+  .field input::placeholder{color:#a9b1c2;opacity:1}
   .credit{margin-top:24px;text-align:center;font-size:12px;color:var(--ink-soft)}
   .brand-icon{width:18px;height:18px;margin-right:8px;vertical-align:-3px}
-  #btnCopyAll{background:#e8edfd;border-color:#c3cdf3;color:var(--accent-d)}
-  #btnCopyAll:hover{background:#dbe3fc}
+  .copy-row{display:flex;align-items:center;gap:12px;margin-top:18px;flex-wrap:wrap}
+  .copy-row .hint{flex:1;min-width:220px}
+  .btn-row:has(> #btnNew.hidden){display:none}
+  #btnCopyAll{flex:none;min-width:0;padding:7px 14px;font-size:13px;background:#f9faff;border-color:#e3e8fa;color:#5a6fc4}
+  #btnCopyAll:hover{background:#f0f3fd}
 
   .watch{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
   .watch-card{flex:1;min-width:140px;text-align:center;background:#f4f6fc;
@@ -185,15 +189,14 @@
         <input id="sid" type="text" autocomplete="off" inputmode="numeric" placeholder="例）24126000">
       </div>
       <div class="field">
-        <label for="assignment">Assignment Name</label>
-        <input id="assignment" type="text" autocomplete="off" placeholder="例）English Diary">
+        <label for="assignment">Assignment Code</label>
+        <input id="assignment" type="text" autocomplete="off" placeholder="例）W13">
       </div>
     </div>
     <div class="field" style="margin-top:12px">
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="off" inputmode="email" placeholder="例）24126000@st.swu.ac.jp">
     </div>
-    <p class="note" id="profileNote">氏名・学籍番号・メールアドレスはこの端末に保存され、次回このフォームを開いたときに自動で入力されます。課題名と文章も、再読み込みしても消えません（12時間）。</p>
   </section>
 
   <!-- 解答 -->
@@ -252,10 +255,13 @@
 
     <div class="done-banner" id="doneBanner">
       ✓ 提出が完了しました
-      <span>控えメールは送られません。文章を残したい場合は、「文章をすべてコピーする」でコピーしてください。</span>
+      <span>控えメールは送られません。文章を残したい場合は、「Copy Your Answer」でコピーしてください。</span>
     </div>
-    <div class="btn-row"><button class="btn btn-ghost" id="btnCopyAll" type="button">文章をすべてコピーする</button>
-      <button class="btn btn-ghost hidden" id="btnNew" type="button">新しい課題を書く</button></div>
+    <div class="copy-row">
+      <button class="btn btn-ghost" id="btnCopyAll" type="button">Copy Your Answer</button>
+      <span class="hint">あなたの解答を保存したい場合やメールで送る場合には、このボタンからコピーできます。</span>
+    </div>
+    <div class="btn-row"><button class="btn btn-ghost hidden" id="btnNew" type="button">新しい課題を書く</button></div>
   </section>
 
   <footer class="credit">Administered by Mika Kaida</footer>
@@ -788,7 +794,7 @@ function collect(){
   };
 }
 function validate(){
-  const need = [["name", "氏名"], ["sid", "学籍番号"], ["assignment", "課題名"], ["email", "メールアドレス"]];
+  const need = [["name", "氏名"], ["sid", "学籍番号"], ["assignment", "Assignment Code"], ["email", "メールアドレス"]];
   for (const [id, label] of need) {
     if (!$(id).value.trim()) { toast(label + "を入力してください"); $(id).focus(); return false; }
   }
@@ -893,7 +899,7 @@ function showResult(data, mode, r){
     lead = '<span class="mode-tag">プレビュー（未送信）</span>' +
            '<p class="lead">送信先（gasUrl）が未設定のため、送信はしていません。設定すると、この内容がスプレッドシートに記録されます。</p>';
   } else {
-    lead = '<p class="lead">解答を送信しました。下の受付IDを控えておいてください。<br><br>控えメールは送られません。文章を残したい場合は、「文章をすべてコピーする」を押してください。</p>';
+    lead = '<p class="lead">解答を送信しました。下の受付IDを控えておいてください。<br><br>控えメールは送られません。文章を残したい場合は、「Copy Your Answer」を押してください。</p>';
   }
   openModal('<h3>' + (mode === "preview" ? "送信データの確認" : "提出が完了しました") + '</h3>' + lead +
     '<div class="kv">' + rows.map(x => '<div><span>' + esc(x[0]) + '</span><span>' + esc(x[1]) + '</span></div>').join("") + '</div>' +
@@ -958,9 +964,6 @@ if (CONFIG.formTitle) {
 if (CONFIG.wordTarget) {
   ["status", "bar", "target"].forEach(id => $(id).classList.remove("hidden"));
   $("target").textContent = "目標 " + CONFIG.wordTarget.min + "–" + CONFIG.wordTarget.max + " 語";
-}
-if (CONFIG.rememberAssignment) {
-  $("profileNote").textContent = "氏名・学籍番号・課題名・メールアドレスはこの端末に保存され、次回このフォームを開いたときに自動で入力されます。";
 }
 
 loadProfile();      // 受験者情報を自動入力
