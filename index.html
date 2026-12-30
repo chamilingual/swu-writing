@@ -174,7 +174,7 @@
     <div class="id-grid">
       <div class="field">
         <label for="name">Name</label>
-        <input id="name" type="text" autocomplete="off" placeholder="例）昭和 花子">
+        <input id="name" type="text" autocomplete="off" placeholder="例）Hanako Showa">
       </div>
       <div class="field">
         <label for="sid">Student ID</label>
@@ -187,9 +187,9 @@
     </div>
     <div class="field" style="margin-top:12px">
       <label for="email">Email</label>
-      <input id="email" type="email" autocomplete="off" inputmode="email" placeholder="例）24126000@swu.ac.jp">
+      <input id="email" type="email" autocomplete="off" inputmode="email" placeholder="例）24126000@st.swu.ac.jp">
     </div>
-    <p class="note" id="profileNote">氏名・学籍番号・メールアドレスはこの端末に保存され、次回このフォームを開いたときに自動で入力されます。</p>
+    <p class="note" id="profileNote">氏名・学籍番号・メールアドレスはこの端末に保存され、次回このフォームを開いたときに自動で入力されます。課題名と文章も、再読み込みしても消えません（12時間）。</p>
   </section>
 
   <!-- 解答 -->
@@ -248,8 +248,10 @@
 
     <div class="done-banner" id="doneBanner">
       ✓ 提出が完了しました
-      <span>入力したメールアドレス宛の控えメールを確認してください。このページはもう閉じて構いません。</span>
+      <span>控えメールは送られません。文章を残したい場合は、「文章をすべてコピーする」でコピーしてください。</span>
     </div>
+    <div class="btn-row"><button class="btn btn-ghost" id="btnCopyAll" type="button">文章をすべてコピーする</button>
+      <button class="btn btn-ghost hidden" id="btnNew" type="button">新しい課題を書く</button></div>
   </section>
 
 </div>
@@ -263,7 +265,7 @@
    ===================================================================== */
 const CONFIG = {
   // 送信先：GASウェブアプリの /exec URL（空のままだと送信しない「プレビュー」になる）
-  gasUrl: "https://script.google.com/a/macros/swu.ac.jp/s/AKfycbwyPclnj_yGfvjsrgnB27_5zwrHT8ZiAMcneZqk3HdUTdqI48bXvN3z1SGuQ3Wv743IpA/exec",
+  gasUrl: "https://script.google.com/macros/s/AKfycbyFub72c3tRsykrKeYFX2JoGSSrfTQMkpBFQUxuSmqPd6QUtwq1YFHtrtn0YfgTMLWw/exec",
 
   // 送信がうまくいかないとき、学生が英文をメールで送る宛先（先生のメールアドレス）
   teacherEmail: "226343@swu.ac.jp",
@@ -284,7 +286,7 @@ const CONFIG = {
 
   // 入力できるメールアドレスのドメイン（@より後ろ）。空なら制限なし。例：["kanda.kifl.ac.jp"]
   // ※Code.gs の ALLOWED_EMAIL_DOMAINS にも同じものを設定してください。
-  allowedEmailDomains: [],
+  allowedEmailDomains: ["swu.ac.jp"],
 
   leaveThresholdMs: 2000,     // この時間(ミリ秒)以上、画面を離れたら「画面を離れた」と数える
 
@@ -293,7 +295,7 @@ const CONFIG = {
   // true：回数に数える（Google Sites などの埋め込みでは、true でも自動的にログのみになります）。
   countFocusLoss: false,
 
-  // 学籍番号とメールアドレスの「@の前」が一致しないとき、提出前に警告を出すか。
+  // 学籍番号とメールアドレスの「@の前」が一致しないとき、提出できないようにするか。
   checkEmailMatchesId: true,
 
   maxChunkChars: 30,          // 1回の入力でこれを超える文字列が入ったら貼り付けとみなしてブロック
@@ -362,7 +364,20 @@ function onChange(){
 }
 
 
-/* ---------- 内部クリップボード（システムのクリップボードには触れない） ---------- */
+/* ---------- クリップボード ----------
+   ・コピー／切り取り：内部クリップボードと、端末のクリップボードの両方に入れる（外部へ貼り付けできる）。
+   ・貼り付け：内部クリップボードからだけ（端末のクリップボードは読まない＝外部からは貼り付けできない）。 */
+async function copyOut(text){
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch(_) {                                       // 使えないブラウザ用の予備の方法
+    const s = ta.selectionStart, e = ta.selectionEnd, tmp = document.createElement("textarea");
+    tmp.value = text; tmp.readOnly = true; tmp.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.appendChild(tmp); tmp.select(); tmp.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand("copy"); } catch(_) {}
+    tmp.remove(); ta.focus(); ta.setSelectionRange(s, e);
+    return ok;
+  }
+}
 const selRange = () => [ta.selectionStart, ta.selectionEnd];
 function updateClipInd(){
   $("clipInd").textContent = internalClipboard
@@ -370,13 +385,13 @@ function updateClipInd(){
 }
 function doCopy(){
   const [s, e] = selRange();
-  if (s !== e) { internalClipboard = ta.value.substring(s, e); updateClipInd(); }
+  if (s !== e) { internalClipboard = ta.value.substring(s, e); updateClipInd(); copyOut(internalClipboard); }
   ta.focus(); refreshTools();
 }
 function doCut(){
   const [s, e] = selRange();
   if (s !== e) {
-    internalClipboard = ta.value.substring(s, e); updateClipInd();
+    internalClipboard = ta.value.substring(s, e); updateClipInd(); copyOut(internalClipboard);
     mutate(() => { ta.value = ta.value.substring(0, s) + ta.value.substring(e); ta.setSelectionRange(s, s); });
   }
   ta.focus();
@@ -436,10 +451,15 @@ ta.addEventListener("beforeinput", e => {
 ta.addEventListener("compositionend", e => { if (!submitted && e.data) addKeys(e.data.length); });
 ta.addEventListener("input", afterEdit);
 
+// スマホの選択メニューなど、ブラウザ標準のコピー／切り取りも内部クリップボードに入れる
+["copy", "cut"].forEach(ev => ta.addEventListener(ev, () => {
+  const [s, e] = selRange();
+  if (!submitted && s !== e) { internalClipboard = ta.value.substring(s, e); updateClipInd(); refreshTools(); }
+}));
 ta.addEventListener("paste",       e => { e.preventDefault(); if (!submitted) blockPaste(); });
 ta.addEventListener("drop",        e => { e.preventDefault(); if (!submitted) toast("ドラッグ&ドロップはできません"); });
 ta.addEventListener("dragover",    e => e.preventDefault());
-ta.addEventListener("contextmenu", e => e.preventDefault());   // 解答欄だけ右クリックメニューを止める
+ta.addEventListener("contextmenu", e => { if (!submitted) e.preventDefault(); });   // 提出前の解答欄だけ右クリックメニューを止める
 ["keyup", "mouseup", "touchend", "select", "focus"].forEach(ev => ta.addEventListener(ev, refreshTools));
 
 // ショートカットは解答欄にフォーカスがあるときだけ内部クリップボードにつなぐ
@@ -568,7 +588,7 @@ function toast(msg, good){
 
 /* ---------- 端末への保存 ----------
    (1) 受験者情報（氏名・学籍番号・メール）… ずっと保存し、次回フォームを開いたときに自動入力
-   (2) 書きかけの解答（下書き）……………… 送信成功で消去。ブラウザを閉じる・落ちる・送信が止まっても復元
+   (2) 書きかけの解答（下書き）……………… 提出後も「提出済み」として12時間残す。ブラウザを閉じる・落ちる・送信が止まっても復元
    下書きには監視の数値（入力時間・打鍵数・離脱回数・貼り付けブロック）も含めるので、
    ページを開き直しても数値がリセットされない（開き直しによるごまかしも防ぐ）。 */
 const PROFILE_KEY  = "wsf_profile_v1";
@@ -602,6 +622,14 @@ function saveDraft(){
     startTime, keyCount, blurCount, blurLog, leaveShown, pasteBlocked, leftAt, savedAt: Date.now()
   }));
 }
+// 提出後：提出済みの内容として保存し、再読み込みしても文章を表示する
+function saveSubmitted(data){
+  store.set(DRAFT_KEY, JSON.stringify({
+    submitted: true, submissionId: data.submissionId, answer: ta.value, assignment: data.assignment,
+    name: data.name, sid: data.studentId, email: data.email, durationSec: data.durationSec,
+    keyCount, blurCount, blurLog, leaveShown, pasteBlocked, savedAt: Date.now()
+  }));
+}
 function clearDraft(){ store.del(DRAFT_KEY); }
 function restoreDraft(){
   let d = null;
@@ -617,6 +645,12 @@ function restoreDraft(){
   pasteBlocked = d.pasteBlocked || 0;
   blurLog      = Array.isArray(d.blurLog) ? d.blurLog : [];
   leaveShown   = Array.isArray(d.leaveShown) ? d.leaveShown : [];
+  if (d.submitted) {                               // 提出済み：編集できない状態で表示するだけ（離脱には数えない）
+    ["name", "sid", "email"].forEach(id => { if (d[id]) $(id).value = d[id]; });
+    $("elapsed").textContent = fmt(d.durationSec || 0);
+    $("keys").textContent = keyCount; $("blur").textContent = blurCount; $("pasteBlk").textContent = pasteBlocked;
+    lockForm(); return;
+  }
   // 閉じて開き直した場合：離れ始め（なければ最後の保存）からの時間が基準以上なら離脱として数える。
   // 解答を書き始める前の開き直しは数えず、「再開」とだけ残す。
   const from = d.leftAt || d.savedAt, now = Date.now();
@@ -656,38 +690,31 @@ function openModal(html){ $("modal").innerHTML = html; $("overlay").classList.ad
 function closeModal(){ $("overlay").classList.remove("show"); }
 
 // サンドボックス（Google Sites）では標準の confirm() が動かないため自前で表示する
-function customConfirm(message){
+function customConfirm(message, okLabel){
   return new Promise(resolve => {
     openModal('<h3>確認</h3><p class="lead">' + esc(message) + '</p>' +
       '<div class="btn-row"><button class="btn btn-ghost" id="cfCancel">キャンセル</button>' +
-      '<button class="btn btn-primary" id="cfOk">提出する</button></div>');
+      '<button class="btn btn-primary" id="cfOk">' + esc(okLabel || "提出する") + '</button></div>');
     $("cfOk").onclick     = () => { closeModal(); resolve(true); };
     $("cfCancel").onclick = () => { closeModal(); resolve(false); };
   });
 }
 
 
-// 学籍番号とメールの「@の前」が一致しないとき警告する（入力ミス・他人の番号の使用に気づくため）。
-// 「戻って修正する」なら false、「このまま提出する」なら true を返す。
+// 学籍番号とメールの「@の前」が一致しないときは提出させず、修正してもらう。
 function idEmailMismatch(){
   if (!CONFIG.checkEmailMatchesId) return false;
   const sid = $("sid").value.trim().normalize("NFKC").toLowerCase();
   const local = $("email").value.trim().normalize("NFKC").toLowerCase().split("@")[0];
   return !!sid && !!local && sid !== local;
 }
-function mismatchConfirm(){
-  return new Promise(resolve => {
-    openModal('<span class="mode-tag bad">確認してください</span><h3>学籍番号とメールアドレスが一致しません</h3>' +
-      '<p class="lead">学籍番号とメールアドレスの「@の前」が一致していません。入力ミスがないか確認してください。</p>' +
-      '<div class="kv"><div><span>学籍番号</span><span>' + esc($("sid").value.trim()) + '</span></div>' +
-      '<div><span>メールアドレス</span><span>' + esc($("email").value.trim()) + '</span></div></div>' +
-      '<div class="warnbox">学籍番号またはメールアドレスの入力ミスは、控えメールが届かない原因になります。' +
-      '間違いがなければ「このまま提出する」を押してください。</div>' +
-      '<div class="btn-row"><button class="btn btn-primary" id="mmFix">戻って修正する</button>' +
-      '<button class="btn btn-ghost" id="mmGo">このまま提出する</button></div>');
-    $("mmFix").onclick = () => { closeModal(); resolve(false); };
-    $("mmGo").onclick  = () => { closeModal(); resolve(true); };
-  });
+function showMismatchError(){
+  openModal('<span class="mode-tag bad">提出できません</span><h3>学籍番号とメールアドレスが一致しません</h3>' +
+    '<p class="lead">学籍番号とメールアドレスの「@の前」を同じにしてください。入力を修正してから、もう一度提出してください。</p>' +
+    '<div class="kv"><div><span>学籍番号</span><span>' + esc($("sid").value.trim()) + '</span></div>' +
+    '<div><span>メールアドレス</span><span>' + esc($("email").value.trim()) + '</span></div></div>' +
+    '<div class="btn-row"><button class="btn btn-primary" id="mmFix">戻って修正する</button></div>');
+  $("mmFix").onclick = () => { closeModal(); $("sid").focus(); };
 }
 
 
@@ -781,6 +808,7 @@ function lockForm(){
   const btn = $("btnSubmit"); btn.textContent = "✓ 提出済み"; btn.classList.add("done");
   $("submitHint").textContent = "この解答は提出済みです。編集はできません。";
   $("doneBanner").classList.add("show");
+  $("btnNew").classList.remove("hidden");
   document.body.classList.add("submitted");
 }
 
@@ -821,17 +849,15 @@ function showSending(data){
 async function submit(){
   if (submitted || submitting) return;
   if (!validate()) return;
-  if (idEmailMismatch()) {
-    // 警告の画面で「このまま提出する」を選んだ場合は、通常の確認は重ねて出さない
-    if (!(await mismatchConfirm())) { $("sid").focus(); return; }
-  } else if (CONFIG.confirmBeforeSubmit &&
+  if (idEmailMismatch()) { showMismatchError(); return; }
+  if (CONFIG.confirmBeforeSubmit &&
       !(await customConfirm("解答を提出します。提出後は編集できません。よろしいですか？"))) return;
 
   saveNow();                                 // 送信前に必ず下書きを確定保存
   const data = collect();
 
   if (!CONFIG.gasUrl) {                      // プレビュー（送信先が未設定）
-    lockForm(); showResult(data, "preview", {});
+    lockForm(); saveSubmitted(data); showResult(data, "preview", {});
     return;
   }
 
@@ -841,7 +867,7 @@ async function submit(){
   submitting = false; clearTimeout(fallbackTimer);
 
   if (r.ok) {
-    clearDraft(); lockForm(); showResult(data, "live", r);
+    lockForm(); saveSubmitted(data); showResult(data, "live", r);
   } else {
     setSending(false); onChange();
     if (r.serverError) showServerError(data, r.error); else showUnconfirmed(data);
@@ -860,15 +886,9 @@ function showResult(data, mode, r){
   if (mode === "preview") {
     lead = '<span class="mode-tag">プレビュー（未送信）</span>' +
            '<p class="lead">送信先（gasUrl）が未設定のため、送信はしていません。設定すると、この内容がスプレッドシートに記録されます。</p>';
-  } else if (r.mail === "off") {
-    lead = '<p class="lead">解答を送信しました。下の受付IDを控えておいてください。</p>';
-  } else if (r.mail === "sent" || r.mail === "dup") {
-    lead = '<p class="lead">解答を送信しました。あなたの記入したメールアドレス宛に解答の控えを送っているので確認してください。<br><br>' +
-           'メールが受け取れていない場合は、送信できていないか、メールアドレスにミスがあった可能性があります。その場合は必ず先生に伝えてください。</p>' +
-           '<div class="warnbox">※控えメールの確認ができていないのに試験当日に先生に伝えず、解答の送信ができていなかった場合、未提出扱いになり、後日の再受験はできません。</div>';
   } else {
-    lead = '<p class="lead">解答は送信され、先生に届いています。ただし、<b>控えメールを送ることができませんでした</b>（メールの送信上限に達したなどの理由が考えられます）。<br><br>' +
-           'この画面の<b>受付ID</b>をメモして、先生に伝えてください。</p>';
+    lead = '<p class="lead">解答を送信しました。下の受付IDを控えておいてください。<br><br>控えメールは送られません。文章を残したい場合は、「文章をすべてコピーする」を押してください。</p>' +
+           '<div class="warnbox">※「提出が完了しました」の画面を確認できないのに試験当日に先生に伝えず、解答の送信ができていなかった場合、未提出扱いになり、後日の再受験はできません。</div>';
   }
   openModal('<h3>' + (mode === "preview" ? "送信データの確認" : "提出が完了しました") + '</h3>' + lead +
     '<div class="kv">' + rows.map(x => '<div><span>' + esc(x[0]) + '</span><span>' + esc(x[1]) + '</span></div>').join("") + '</div>' +
@@ -880,8 +900,7 @@ function showUnconfirmed(data){
   openModal('<span class="mode-tag">確認できませんでした</span>' +
     '<h3>提出の確認が取れませんでした</h3>' +
     '<p class="lead">通信状況により、送信完了の確認が取れませんでした。<br><br>' +
-    'まず、入力したメールアドレスに<b>控えメールが届いていないか確認してください</b>。届いていれば提出は完了しています。<br><br>' +
-    '届いていない場合は、<b>このページを再読み込みせずに</b>、もう一度「解答を提出する」を押してください（同じ内容が二重に記録されることはありません）。解決しない場合は必ず先生に申し出てください。</p>' +
+    '<b>このページを再読み込みせずに</b>、もう一度「解答を提出する」を押してください（同じ内容が二重に記録されることはありません）。解決しない場合は必ず先生に申し出てください。</p>' +
     '<div class="kv"><div><span>受付ID</span><span>' + esc(shortId(data.submissionId)) + '</span></div></div>' +
     fallbackHtml(data) +
     '<button class="btn btn-dark" id="closeModal">閉じる</button>');
@@ -902,7 +921,21 @@ function showServerError(data, err){
 }
 
 
+/* ---------- 文章をすべてコピー（提出前でも後でも使える）・新しい課題 ---------- */
+async function copyAll(){
+  if (!ta.value.trim()) { toast("コピーする文章がありません"); return; }
+  const ok = await copyOut(ta.value);
+  toast(ok ? "文章をコピーしました" : "コピーできませんでした。文章を選択してコピーしてください", ok);
+}
+async function startNew(){
+  if (!submitted) return;
+  if (!(await customConfirm("提出した文章をこの画面から消して、新しい課題を始めます。必要な文章は先にコピーしてください。よろしいですか？", "新しく始める"))) return;
+  clearDraft(); location.reload();
+}
+
 /* ---------- 起動 ---------- */
+$("btnCopyAll").addEventListener("click", copyAll);
+$("btnNew").addEventListener("click", startNew);
 $("btnSubmit").addEventListener("click", submit);
 $("btnCut").addEventListener("click", doCut);
 $("btnCopy").addEventListener("click", doCopy);
