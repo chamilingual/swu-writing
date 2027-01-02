@@ -340,7 +340,8 @@ const store = {
 
 /* ---------- 状態 ---------- */
 let internalClipboard = "";
-let submissionId = newId();       // 下書きと一緒に保存し、再送・復元後も同じIDを使う（二重記録防止）
+let submissionId = newId();       // 下書きと一緒に保存し、同じ内容の再送・復元後は同じIDを使う（二重記録防止）
+let lastSentKey = "";             // 最後に送った内容。書き直して再提出するときは受付IDを新しくする（書き直しの記録漏れ防止）
 let startTime = null, keyCount = 0, blurCount = 0, blurLog = [], pasteBlocked = 0;
 let leaveShown = [];              // 学生の画面に赤字で出す離脱の一覧（回数に数えたものだけ）
 let submitted = false, submitting = false;
@@ -631,7 +632,7 @@ function saveDraft(){
   if (!ta.value.trim() && !$("assignment").value && startTime === null && !blurCount && !pasteBlocked) return;
   store.set(DRAFT_KEY, JSON.stringify({
     submissionId, answer: ta.value, assignment: $("assignment").value,
-    startTime, keyCount, blurCount, blurLog, leaveShown, pasteBlocked, leftAt, savedAt: Date.now()
+    startTime, keyCount, blurCount, blurLog, leaveShown, pasteBlocked, leftAt, lastSentKey, savedAt: Date.now()
   }));
 }
 // 提出後：提出済みの内容として保存し、再読み込みしても文章を表示する
@@ -649,6 +650,7 @@ function restoreDraft(){
   if (!d) return;
   if (!d.savedAt || Date.now() - d.savedAt > DRAFT_TTL_MS) { clearDraft(); return; }
   if (d.submissionId) submissionId = d.submissionId;
+  lastSentKey  = d.lastSentKey || "";
   if (d.assignment) $("assignment").value = d.assignment;
   ta.value     = d.answer || "";
   startTime    = d.startTime || null;
@@ -776,6 +778,14 @@ function bindCopybox(){
 
 
 /* ---------- 提出 ---------- */
+/* 前に送った内容から少しでも変わっていれば、受付IDを新しくする。
+   前の送信が実は届いていた場合、同じ受付IDのままだとサーバーが「記録済み」と判断し、書き直した分が記録されないため。 */
+function renewIdIfEdited(data){
+  const key = JSON.stringify([data.name, data.studentId, data.assignment, data.email, data.answer]);
+  if (lastSentKey && lastSentKey !== key) { submissionId = newId(); data.submissionId = submissionId; }
+  lastSentKey = key;
+  saveDraft();
+}
 function collect(){
   return {
     submissionId,
@@ -873,6 +883,7 @@ async function submit(){
     return;
   }
 
+  renewIdIfEdited(data);
   submitting = true; setSending(true); showSending(data);
   let r = await postJson(data);
   if (r.unconfirmed) r = await postJson(data);   // 同じ受付IDで1回だけ再送（届いていれば「記録済み」が返る）
